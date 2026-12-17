@@ -87,6 +87,24 @@ module Maintenance
       sessions.select { counts[_1].to_i < usual * COMPLETE_SHARE }
     end
 
+    # What is still missing after a run, for CatchUpJob's quicker follow-ups and
+    # Settings → System health. Broker flows are left out: a floorsheet can stay
+    # unpublished for good, and that shouldn't keep the retries going.
+    def remaining
+      sessions = recent_sessions
+      { price_sessions: missing_price_sessions(sessions), snapshot_sessions: missing_snapshot_sessions(sessions) }
+    end
+
+    # Today traded, its prices are final, and the 4 PM closing run (closing prices, then
+    # the watchlist, position and paper-trading checks on the close) never started,
+    # e.g. the server was off at 4 PM. Same day only: tomorrow the sources show a new
+    # session.
+    def close_missed?
+      today = Nepse::MarketHours.today(@now)
+      final?(today, PRICES_FINAL_MINUTE) && nepse_dates.include?(today) &&
+        AppSetting.get(SyncMarketPricesJob::CLOSE_STARTED_KEY) != today.iso8601
+    end
+
     # For the screener's banner: the latest snapshot and the completed sessions after it.
     def self.freshness(now: Time.current)
       catch_up = new(now: now, sync_indices: false)

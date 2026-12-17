@@ -49,8 +49,10 @@ module Api
         return render(json: { error: "Connect Telegram first" }, status: :unprocessable_content) if current_user.telegram_chat_id.blank?
 
         Telegram::Client.new.send_message(current_user.telegram_chat_id, Telegram::Messages.test_message(current_user))
+        Telegram::Notifier.record_sent(current_user)
         render json: status_payload.merge(sent: true)
       rescue Telegram::Error => e
+        Telegram::Notifier.record_failed(current_user, e) if current_user.telegram_chat_id.present?
         Telegram::Linker.unlink!(current_user) if e.chat_unreachable?
         render json: { error: e.message }, status: :bad_gateway
       end
@@ -68,7 +70,10 @@ module Api
           scanner_entry_alerts: current_user.telegram_scanner_entry_alerts,
           morning_watch: current_user.telegram_morning_watch,
           market_summary: current_user.telegram_market_summary,
-          event_alerts: current_user.telegram_event_alerts
+          event_alerts: current_user.telegram_event_alerts,
+          last_sent_at: current_user.telegram_last_sent_at,
+          last_error: current_user.telegram_last_error,
+          last_error_at: current_user.telegram_last_error_at
         }
       end
 

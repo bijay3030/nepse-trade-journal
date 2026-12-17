@@ -45,6 +45,13 @@ RSpec.describe "Telegram settings", type: :request do
     post "/api/v1/telegram/test", headers: headers
     expect(json["sent"]).to be(true)
     expect(client).to have_received(:send_message).with("42", /Test message/)
+    expect(json["last_sent_at"]).to be_present
+
+    allow(client).to receive(:send_message).and_raise(Telegram::Error.new("Telegram sendMessage failed: Errno::ECONNRESET"))
+    post "/api/v1/telegram/test", headers: headers
+    expect(response).to have_http_status(:bad_gateway)
+    get "/api/v1/telegram", headers: headers
+    expect(json).to include("linked" => true, "last_error" => "Telegram sendMessage failed: Errno::ECONNRESET")
 
     delete "/api/v1/telegram", headers: headers
     expect(json["linked"]).to be(false)

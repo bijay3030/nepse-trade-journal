@@ -33,6 +33,14 @@ RSpec.describe Telegram::Client do
     expect { client.get_updates }.to raise_error(Telegram::Error) { |error| expect(error.message).not_to include("secret") }
   end
 
+  it "turns a dropped connection into a Telegram error (the Mac asleep, Wi-Fi gone)" do
+    [ Errno::ECONNRESET, OpenSSL::SSL::SSLError, Errno::ENETUNREACH ].each do |error|
+      allow(HTTParty).to receive(:post).and_raise(error)
+
+      expect { client.get_updates }.to raise_error(Telegram::Error, /getUpdates failed/)
+    end
+  end
+
   describe ".token" do
     around do |example|
       saved = ENV.slice("TELEGRAM_BOT_TOKEN", "TELEGRAM_IN_DEVELOPMENT")

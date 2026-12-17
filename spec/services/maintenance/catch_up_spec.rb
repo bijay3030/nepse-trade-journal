@@ -94,6 +94,31 @@ RSpec.describe Maintenance::CatchUp do
     expect(Nepse::Reference::IndexHistorySync).to have_received(:call).with(days: 15)
     expect(Flows::Backfill).to have_received(:call).with(sessions: 5)
   end
+
+  describe "#remaining and #close_missed?" do
+    let(:today) { Date.new(2026, 10, 12) }
+
+    before do
+      nepse.histories.create!(traded_on: today, index_value: 2600, turnover: 4e9)
+      (sessions + [ today ]).each { |day| stock_rows(day, day == Date.new(2026, 10, 8) ? 3 : 10) }
+      (sessions + [ today ]).each { StockSetupSnapshot.create!(stock: stocks.first, traded_on: _1, close_price: 1, zone_state: "no_setup") }
+    end
+
+    def at(time) = described_class.new(now: zone.parse(time), sync_indices: false)
+
+    it "lists the sessions still missing prices or snapshots" do
+      expect(at("2026-10-12 17:30").remaining).to eq(price_sessions: [ Date.new(2026, 10, 8) ], snapshot_sessions: [])
+    end
+
+    it "finds a missed 4 PM closing run on the same day only" do
+      expect(at("2026-10-12 15:30").close_missed?).to be(false) # prices not final yet
+      expect(at("2026-10-12 16:30").close_missed?).to be(true)
+
+      AppSetting.set(SyncMarketPricesJob::CLOSE_STARTED_KEY, "2026-10-12")
+      expect(at("2026-10-12 16:30").close_missed?).to be(false)
+      expect(at("2026-10-13 10:00").close_missed?).to be(false) # 13 Oct hasn't traded
+    end
+  end
 end
 
 RSpec.describe Maintenance::CatchUp, ".freshness" do

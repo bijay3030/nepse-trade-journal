@@ -24,6 +24,10 @@ module Telegram
     BASE_URL = "https://api.telegram.org"
     TIMEOUT = 10
     TOKEN_FORMAT = /\A\d{6,}:[A-Za-z0-9_-]{30,}\z/
+    # A dropped connection (the Mac asleep, Wi-Fi gone) is a Telegram error like any other,
+    # so callers log it instead of the job failing.
+    NETWORK_ERRORS = [ HTTParty::Error, SocketError, Timeout::Error, EOFError, OpenSSL::SSL::SSLError, Errno::ECONNREFUSED,
+                       Errno::ECONNRESET, Errno::EHOSTUNREACH, Errno::ENETUNREACH, Errno::ETIMEDOUT, Errno::EPIPE ].freeze
 
     def self.token
       env_token || (credential_token if !Rails.env.development? || ENV["TELEGRAM_IN_DEVELOPMENT"] == "true")
@@ -72,7 +76,7 @@ module Telegram
       raise Error.new(body["description"] || "Telegram #{method} failed (HTTP #{response.code})", code: response.code) unless body["ok"]
 
       body["result"]
-    rescue HTTParty::Error, SocketError, Timeout::Error, Errno::ECONNREFUSED, Net::OpenTimeout, Net::ReadTimeout => e
+    rescue *NETWORK_ERRORS => e
       # Never include the URL: it contains the token.
       raise Error, "Telegram #{method} failed: #{e.class}"
     end
