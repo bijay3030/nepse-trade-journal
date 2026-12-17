@@ -89,9 +89,21 @@ RSpec.describe Maintenance::Health do
 
   it "leaves Telegram out when it isn't set up" do
     allow(Telegram::Client).to receive(:configured?).and_return(false)
+    allow(ENV).to receive(:[]).and_call_original
+    allow(ENV).to receive(:[]).with("TELEGRAM_BOT_TOKEN").and_return(nil)
     AppSetting.merge_json(TelegramPollJob::STATUS_KEY, error: "old", error_at: now - 1.day)
 
     expect(check).to include(status: "ok")
     expect(check[:telegram]).to include(configured: false, reachable: nil)
+  end
+
+  it "is an error when the token is set but isn't a bot token" do
+    allow(Telegram::Client).to receive(:configured?).and_return(false)
+    allow(ENV).to receive(:[]).and_call_original
+    allow(ENV).to receive(:[]).with("TELEGRAM_BOT_TOKEN").and_return("not-a-token")
+
+    expect(check).to include(status: "error")
+    expect(check[:telegram]).to include(token_malformed: true)
+    expect(check[:problems].first[:message]).to start_with("TELEGRAM_BOT_TOKEN is set but isn't a bot token")
   end
 end

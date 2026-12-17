@@ -142,8 +142,12 @@ API, so the app collects from public sources on a schedule.
 | 4:45 PM Mon–Fri | Indicators, then every stock's snapshot (section 4.3), then the backtest, daily digest and Telegram "new on the board" |
 | Saturday 9:45 AM | Fundamentals (EPS, P/E, growth rate…), about an hour |
 | 9:30 PM daily | Housekeeping (finished jobs; on the hosted version, trimming old history) |
+| A minute after start, then hourly | Catch-up: anything missed while the app was off or a source was down (last 15 days); again after 10, 20, 30 min while gaps remain |
 
-The header shows whether the market is open or closed.
+The header shows whether the market is open or closed. If the app was off at 4 PM, the
+catch-up runs the closing sync the same evening; if the sources are down at 4 PM, the
+closing sync retries for about an hour. **Settings → System health** shows whether all of
+this is working, and a banner on every page says when it isn't.
 
 **QA:**
 
@@ -840,10 +844,25 @@ board. At most one zone message per stock per day.
 ### 4.19 Settings
 
 - **Capital & Risk:** trading capital, risk per trade %, max open risk %, max per sector %.
+- **System health:** is the background worker running, how current are prices and the
+  analysis, what the last catch-up filled in, which jobs failed in the last day, and is
+  Telegram working (the bot reached Telegram in the last minutes; your last message went
+  through, or why it failed). **Run catch-up now** fills gaps without waiting for the hour;
+  **Send test message** checks Telegram end to end. When something is wrong, a red or
+  amber banner at the top of every page says what, with a link here.
 - **Daily Digest:** sections on/off.
 - **Telegram:** connect, test, which messages to receive.
 
 **QA:** change each value, reload the page: it's kept (saved to your account).
+
+**QA (System health):**
+
+1. Everything working: the badge says "All good" and no banner shows.
+2. Stop the server for a session or more, start it again: the banner says the data is
+   behind and that catch-up is running; within minutes to an hour it clears.
+3. Turn Wi-Fi off for a few minutes with Telegram set up: "Telegram can't be reached"
+   appears; it clears within a minute of reconnecting.
+4. **Send test message**: it arrives, and "Your last message went through" shows the time.
 
 ### 4.20 Older pages
 

@@ -105,8 +105,28 @@ VITE_REQUIRE_LOGIN=true npm --prefix frontend run dev
 
 ### Catching up after the app was off
 
-The scheduled jobs only run while `bin/dev` is running. After days away, fetch what was
-missed (about 15–30 minutes), then let `bin/dev` take over again:
+The scheduled jobs only run while `bin/dev` is running. Missed data fills in by itself:
+
+- **Catch-up** (`CatchUpJob`, `Maintenance::CatchUp`) runs a minute after the server starts
+  and at 20 past every hour (UTC). It fills in the last 15 days: index history, prices,
+  broker flows and snapshots, then the evening Telegram messages for today. While prices
+  or snapshots are still missing (a source was down) it tries again after 10, 20 and 30
+  minutes, at most 6 extra runs a day.
+- **Missed 4 PM close:** when the server was off at 4 PM, catch-up runs the closing sync
+  the same evening (closing prices, then the watchlist, position and paper-trading checks
+  on the close). The next day it can't: the sources show a new session.
+- **Sources down at 4 PM:** the closing sync retries after 5, 10, 20 and 30 minutes when
+  every price source is unreachable (not on holidays), then fails, which Settings shows.
+
+**Settings → System health** (`GET /api/v1/system_health`, `Maintenance::Health`) shows
+whether the worker runs, how current prices and the analysis are, the last catch-up, job
+failures in the last day, and whether Telegram works: the bot's check every minute
+(`TelegramPollJob`) and your last message sent or failed (`users.telegram_last_sent_at`,
+`telegram_last_error`). **Run catch-up now** and **Send test message** are there too. When
+something is wrong, a banner at the top of every page says what and links there.
+
+After more than 15 days away, fetch what was missed by hand (about 15–30 minutes), then
+let `bin/dev` take over again:
 
 ```bash
 bin/rails "nepse:data:indices[15]"

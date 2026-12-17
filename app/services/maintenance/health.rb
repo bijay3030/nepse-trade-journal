@@ -112,7 +112,12 @@ module Maintenance
       linked = @user&.telegram_chat_id.present?
       section = { configured: configured, linked: linked, poll_ok_at: ok_at, poll_error: poll[:error], poll_error_at: error_at,
                   last_sent_at: @user&.telegram_last_sent_at, last_error: @user&.telegram_last_error, last_error_at: @user&.telegram_last_error_at }
-      return section.merge(reachable: nil) unless configured
+      unless configured
+        # A token that isn't a bot token's shape is ignored (Telegram::Client.env_token): say so.
+        malformed = ENV["TELEGRAM_BOT_TOKEN"].to_s.strip.present?
+        problem("error", "telegram", "TELEGRAM_BOT_TOKEN is set but isn't a bot token (expected <bot id>:<secret> from @BotFather), so Telegram is off. Fix it and restart the server.") if malformed
+        return section.merge(reachable: nil, token_malformed: malformed)
+      end
 
       failing = error_at.present? && (ok_at.nil? || error_at > ok_at)
       reachable = failing ? false : (ok_at.present? && ok_at > @now - POLL_STALE ? true : nil)
@@ -126,7 +131,7 @@ module Maintenance
       if linked && last_error_at && (section[:last_sent_at].nil? || last_error_at > section[:last_sent_at])
         problem("error", "telegram", "Your last Telegram message failed at #{clock(last_error_at)}: #{section[:last_error]}")
       end
-      section.merge(reachable: reachable)
+      section.merge(reachable: reachable, token_malformed: false)
     end
 
     def next_catch_up(status)
