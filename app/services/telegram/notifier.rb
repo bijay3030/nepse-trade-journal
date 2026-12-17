@@ -46,11 +46,23 @@ module Telegram
 
     def deliver(user, text, client)
       client.send_message(user.telegram_chat_id, text)
+      record_sent(user)
       true
     rescue Error => e
       Rails.logger.warn("Telegram message to user #{user.id} failed: #{e.message}")
+      record_failed(user, e)
       Linker.unlink!(user) if e.chat_unreachable?
       false
+    end
+
+    # The last message that went through and the last that didn't, for Settings → System
+    # health ("is Telegram working?").
+    def record_sent(user, at: Time.current)
+      user.update_columns(telegram_last_sent_at: at)
+    end
+
+    def record_failed(user, error, at: Time.current)
+      user.update_columns(telegram_last_error: error.message.to_s[0, 250], telegram_last_error_at: at)
     end
   end
 end

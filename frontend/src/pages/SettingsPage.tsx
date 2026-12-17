@@ -3,6 +3,7 @@ import { Controller, useForm } from "react-hook-form"
 import { Download, Trash2, Upload } from "lucide-react"
 import { Badge, Button, Card, CardBody, CardHeader, Input, Select } from "../components/ui"
 import { DigestSettingsCard } from "../features/digest/DigestSettingsCard"
+import { SystemHealthCard } from "../features/health/SystemHealthCard"
 import { TelegramSettingsCard } from "../features/telegram/TelegramSettingsCard"
 import { TradingSettingsCard } from "../features/sizing/TradingSettingsCard"
 
@@ -266,6 +267,8 @@ export function SettingsPage() {
         </Card>
 
         <TradingSettingsCard />
+
+        <SystemHealthCard />
 
         <TelegramSettingsCard />
 

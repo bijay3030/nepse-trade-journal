@@ -100,4 +100,18 @@ RSpec.describe Telegram::Notifier do
       expect(described_class.entry_zone_board(today, client: client)).to eq({})
     end
   end
+
+  describe ".deliver" do
+    include ActiveSupport::Testing::TimeHelpers
+
+    it "records the last message that went through and the last that didn't" do
+      travel_to(Time.zone.parse("2026-12-17 05:00")) { expect(described_class.deliver(user, "hi", client)).to be(true) }
+      expect(user.reload.telegram_last_sent_at).to eq(Time.zone.parse("2026-12-17 05:00"))
+
+      allow(client).to receive(:send_message).and_raise(Telegram::Error.new("Telegram sendMessage failed: Errno::ECONNRESET"))
+      travel_to(Time.zone.parse("2026-12-17 06:00")) { expect(described_class.deliver(user, "hi", client)).to be(false) }
+      expect(user.reload).to have_attributes(telegram_last_error: "Telegram sendMessage failed: Errno::ECONNRESET",
+                                             telegram_last_error_at: Time.zone.parse("2026-12-17 06:00"), telegram_chat_id: "42")
+    end
+  end
 end

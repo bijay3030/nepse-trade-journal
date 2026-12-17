@@ -29,6 +29,8 @@ Rails.application.routes.draw do
       post "telegram/link", to: "telegram#link"
       post "telegram/check", to: "telegram#check"
       post "telegram/test", to: "telegram#test"
+      get "system_health", to: "system_health#show"
+      post "system_health/catch_up", to: "system_health#catch_up"
       resources :digests, only: [ :index, :show ] do
         post :mark_read, on: :member
       end
